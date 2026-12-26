@@ -1,0 +1,16 @@
+*.apk
+*.jks
+*.pass
+*.keystore
+*.pem
+*.class
+*.zip
+*.png
+*.jpg
+*.log
+*.env
+/tools/
+/restore/
+/out*/
+/cn/
+local.*

@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.living.light" android:versionCode="13" android:versionName="1.9.1">
+<uses-permission android:name="android.permission.GET_TASKS"/>
+<uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+<uses-sdk android:minSdkVersion="16" android:targetSdkVersion="19"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.REORDER_TASKS"/>
+<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+<application android:label="轻伴电视" android:allowBackup="false" android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen">
+<service android:name=".Main$RemoteIME" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true" android:label="轻伴遥控按键">
+<intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+<meta-data android:name="android.view.im" android:resource="@xml/remote"/></service>
+<receiver android:name=".Main$Boot" android:exported="false">
+<intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
+<activity android:name=".Main" android:screenOrientation="landscape" android:launchMode="singleTask" android:exported="true">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+</activity></application></manifest>

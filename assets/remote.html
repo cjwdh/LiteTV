@@ -1,0 +1,213 @@
+<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><title>轻伴遥控</title>
+<style>*{box-sizing:border-box}body{background:#0a1924;color:white;font:16px system-ui;margin:0 auto;padding:5vh 22px;max-width:450px}small{color:#79dec7;letter-spacing:3px}h1{margin:10px 0 4px;font-size:29px}p{color:#adc3cf;font-size:14px;min-height:21px}section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}button{color:inherit;font:bold 18px system-ui;border:none;background:#203846;border-radius:18px;min-height:62px;touch-action:manipulation}button:active{background:#528079}main{margin:24px auto;display:grid;grid-template-columns:repeat(3,1fr);width:min(70vw,280px);aspect-ratio:1;background:#152d3c;border-radius:50%;overflow:hidden}main button{background:transparent;font-size:24px}#ok{border-radius:50%;font-size:18px}#ok,.on{background:#79dec7;color:#0a2828}footer{color:#94acbc;line-height:1.6;font-size:13px}</style>
+<style>body{padding:20px}h1{font-size:23px}button{min-height:52px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}section{margin:12px 0}main{margin:16px auto;width:min(65vw,255px)}main button{touch-action:none}button.pressed{background:#528079}input{width:100%;padding:13px;font:18px system-ui;border:1px solid #418580;border-radius:12px;background:#152d3c;color:white}form{margin:12px 0}form button{width:100%;margin-top:8px}p{margin:6px 0}#mode{float:right;color:#79dec7;font-size:14px}button:disabled{opacity:.45}</style>
+<style>
+html{background:#09141e}body{background:radial-gradient(ellipse at top left,#12373f,transparent 62%);min-height:100vh;padding:clamp(12px,3vh,24px) 18px}
+#mode{padding:5px 12px;border-radius:24px;background:#143a40;font-size:13px}
+button{border:1px solid #ffffff0c;border-radius:16px;background:#1a3242;font-size:16px;min-height:clamp(42px,6.5vh,56px)}
+section{gap:9px}main{width:min(64vw,33vh,268px);background:radial-gradient(circle,#213f50,#132a39);box-shadow:0 0 0 1px #335261,inset 0 2px 12px #ffffff08;margin:20px auto}
+main button{border:0;color:#ccedea;font-size:21px}
+#ok{box-shadow:0 3px 18px #061b25;font-size:19px}
+#video{background:#284d79}#resumeAudio{background:transparent;color:#adc3cf;font-size:14px;min-height:38px}
+#s{font-size:13px;color:#a9c4ce}#tip{display:block;text-align:center}
+button:active,button.pressed{transform:scale(.95);background:#417477}
+#save{font-size:13px;line-height:1.5;padding:7px 12px;border-radius:12px;color:#c3ede5;background:#173d44}#save strong{color:#8ff4d4}#save.warn{background:#452f28;color:#ffd7b2}
+</style><button id=poweroff style="float:right;color:#ffc8c2;background:#422d35;min-height:40px;padding:0 16px;font-size:15px;margin-left:10px">⏻ 关机</button><span id=mode></span><small>轻伴　/　客厅</small><h1>电视遥控</h1><p id=s>正在连接…</p>
+<aside id=save><strong>收藏此页或添加到手机桌面</strong><br>用同一浏览器的普通模式打开，关闭后可直接重连。</aside>
+<section><button class=on id=source>有线电视</button><button id=video>腾讯视频</button></section>
+<section id=player style="display:none"><button id=menu>播放设置</button><button id=keyboard>搜索键盘</button></section>
+<form hidden id=search><input id=q type=search placeholder="片名、拼音或首字母" maxlength=40 autocomplete=off enterkeyhint=search><button class=on id=submit>发送到腾讯搜索</button><footer>全键盘选中字母 O 后发送，内容会追加。中文转首字母，多音字可直接输入拼音。</footer></form>
+<main><i></i><button id=up>▲</button><i></i><button id=left>◀</button><button id=ok>确定</button><button id=right>▶</button><i></i><button id=down>▼</button></main>
+<section style="grid-template-columns:repeat(3,1fr)"><button id=back>↩ 返回</button><button id=home>轻伴首页</button><button id=apps>全部应用</button></section>
+<section><button id=minus>音量 −</button><button id=plus>音量 ＋</button></section>
+<button id=resumeAudio style="display:none;width:100%;margin-bottom:12px">无声时 · 退回再打开</button>
+<footer id=tip>轻伴 1.9.1 · 播放时按确定暂停或继续，长按左右快退或快进。</footer>
+<script src="/initials.js"></script>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('s').textContent=t;
+const storageId='liteTV.device.v1', uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+let scene='',gesture=null,chain=Promise.resolve(),polling=false,typing=false;
+let key='',qr='',ready=false,connecting=false,generation=0,lastAction=Date.now(),lastPoll=0;
+function storageWarning(){
+ $('save').className='warn';
+ $('save').textContent='此浏览器无法保存配对。关闭后要重新扫码，请改用系统浏览器的普通模式。'
+}
+function readKey(){
+ try{const saved=localStorage.getItem(storageId);return uuid.test(saved)?saved:''}
+ catch(e){storageWarning();return ''}
+}
+function takeQr(){
+ const raw=location.hash.slice(1);
+ if(!raw)return;
+ if(uuid.test(raw))qr=raw;
+ try{history.replaceState(null,'','/')}catch(e){location.hash=''}
+}
+function forget(){
+ try{if(localStorage.getItem(storageId)===key)localStorage.removeItem(storageId)}catch(e){}
+ key=''
+}
+function disconnected(error){
+ ready=false;generation++;typing=false;finish(true);
+ if(error.status===403||error.status===401){forget();qr=''}
+ say(key||qr?'正在重连，请检查电视和 Wi-Fi…':'请按电视主页键，重新扫描轻伴二维码')
+}
+async function request(k,token,letters){
+ const headers={'X-Pair':token};
+ if(k==='ping')headers['X-Client-Time']=String(Date.now());
+ if(k==='poweroff'){
+  if(!confirm('确认关闭客厅电视？再次开机可能需要使用实体遥控器。'))return '已取消关机';
+  headers['X-Confirm-Power']='yes';
+ }if(letters)headers['X-Letters']=letters;
+ const ctrl=typeof AbortController==='function'?new AbortController():null;
+ let timer;
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{
+  if(ctrl)ctrl.abort();reject(Error('timeout'))
+ },4500)});
+ try{
+  return await Promise.race([timeout,fetch('/'+k,{method:'POST',headers,cache:'no-store',
+   redirect:'error',keepalive:k==='release',signal:ctrl?ctrl.signal:undefined}).then(r=>{
+   if(!r.ok)throw Object.assign(Error('request'),{status:r.status});return r.text()
+  })])
+ }finally{clearTimeout(timer)}
+}
+async function connect(){
+ if(connecting||document.hidden)return;
+ if(!key)key=readKey();
+ if(!key&&!qr){say('请按电视主页键，扫描轻伴二维码');return}
+ const version=generation;
+ connecting=true;
+ try{
+  let message;
+  if(key){
+   try{message=await request('ping',key)}
+   catch(e){
+    if(version!==generation)return;
+    if(!qr||(e.status!==403&&e.status!==401))throw e;
+    forget()
+   }
+  }
+  if(version!==generation)return;
+  if(!key){
+   const id=(await request('pair',qr)).trim();
+   if(version!==generation)return;
+   if(!uuid.test(id)||id===qr)throw Error('invalid pairing');
+   key=id;
+   try{localStorage.setItem(storageId,key);if(readKey()!==key)storageWarning()}catch(e){storageWarning()}
+   message=await request('ping',key)
+  }
+  if(version!==generation)return;
+  qr='';ready=true;lastAction=Date.now();say(message);poll()
+ }catch(e){if(version===generation)disconnected(e)}
+ finally{connecting=false}
+}
+// Retry only the handshake. A timed-out button may already have reached the TV.
+async function post(k,letters){
+ if(!ready)throw Error('offline');
+ const version=generation;
+ try{return await request(k,key,letters)}
+ catch(e){if(version===generation)disconnected(e);throw e}
+}
+// Let only one navigation request wait behind the current one. Discard stale
+// positions instead of replaying a swipe after a slow response from the TV.
+let pendingMove=null,lastMove=0;
+function cancelMove(){if(pendingMove)pendingMove.cancelled=true;pendingMove=null}
+function send(k,letters){
+ if(!ready){if(k!=='release')connect();return Promise.resolve()}
+ if(typing){typing=false;say('输入已停止，请将焦点移回 O');return Promise.resolve()}
+ lastAction=Date.now();
+ const version=generation;
+ const moving=scene==='video'&&['up','down','left','right'].includes(k);
+ if(moving&&pendingMove&&pendingMove.version===version){
+  pendingMove.key=k;pendingMove.at=lastAction;return chain
+ }
+ if(!moving){
+  if(['home','video','source','back','apps','release','holdL','holdR'].includes(k))cancelMove();
+  else pendingMove=null
+ }
+ const move=moving?{key:k,at:lastAction,version}:null;
+ if(move)pendingMove=move;
+ chain=chain.then(async()=>{
+  if(move){
+   const delay=Math.min(175,175-(Date.now()-lastMove));
+   if(delay>0&&!move.cancelled)await new Promise(resolve=>setTimeout(resolve,delay));
+   if(pendingMove===move)pendingMove=null;
+   if(move.cancelled||document.hidden||scene!=='video'||Date.now()-move.at>400)return;
+   k=move.key;lastMove=Date.now()
+  }
+  if(version!==generation||!ready)return;
+  const message=await post(k,letters);
+  if(version===generation&&!['keep','release'].includes(k))say(message)
+ }).catch(()=>{});
+ return chain
+}
+async function poll(){
+ if(polling||gesture||document.hidden||!ready)return;polling=true;
+ const version=generation;
+ try{const mode=await post('state');if(version===generation&&mode!==scene){
+ scene=mode;$('mode').textContent=({video:'腾讯视频',search:'腾讯搜索',hdmi:'有线电视',ad:'腾讯开屏'})[mode]||'轻伴';
+ $('player').style.display=mode==='video'?'grid':'none';
+ $('resumeAudio').style.display=mode==='video'?'block':'none';
+ $('tip').textContent=mode==='hdmi'?'频道键只发给电视。广电机顶盒未联动时需用机顶盒遥控器。':'轻伴 1.9.1 · 播放时按确定暂停或继续，长按左右快退或快进。';
+ $('search').hidden=mode!=='search';$('up').textContent=mode==='hdmi'?'台＋':'▲';$('down').textContent=mode==='hdmi'?'台－':'▼';
+ }}catch(e){}finally{polling=false}
+}
+function finish(cancel){
+ const g=gesture;if(!g)return;gesture=null;clearTimeout(g.timer);clearInterval(g.interval);g.button.classList.remove('pressed');
+ if(g.long)send('release');else if(!cancel)send(g.button.id)
+}
+for(const b of document.querySelectorAll('button')){
+ if(b.id==='submit'||b.id==='keyboard')continue;
+ if(['up','down','ok','back'].includes(b.id)&&window.PointerEvent){
+  b.style.touchAction='none';
+  b.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.preventDefault();send(b.id)}};
+  b.onclick=e=>{if(e.detail===0)send(b.id)};continue
+ }
+ if(!['left','right'].includes(b.id)||!window.PointerEvent){b.onclick=()=>send(b.id);continue}
+ b.oncontextmenu=e=>e.preventDefault();
+ b.onpointerdown=e=>{
+  if(gesture||!e.isPrimary)return;e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('pressed');
+  const g=gesture={button:b};g.timer=setTimeout(()=>{
+   if(gesture!==g||scene==='hdmi'||scene==='search'||scene==='other')return;
+   g.long=true;send(b.id==='left'?'holdL':'holdR');
+   g.interval=setInterval(()=>{if(!g.pending){g.pending=true;send('keep').then(()=>g.pending=false)}},270)
+  },300)
+ };
+ b.onpointerup=()=>finish(false);b.onlostpointercapture=b.onpointercancel=()=>finish(true);
+ b.onclick=e=>{if(e.detail===0)send(b.id)}
+}
+window.addEventListener('blur',()=>{cancelMove();finish(true)});document.onvisibilitychange=()=>{cancelMove();finish(true);if(!document.hidden)connect()};
+window.addEventListener('online',()=>connect());
+window.addEventListener('pageshow',e=>{if(e.persisted)connect()});
+window.addEventListener('hashchange',()=>{if(location.hash){takeQr();connect()}});
+$('keyboard').onclick=()=>{$('search').hidden=false;$('q').focus()};
+const grid='ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890';
+async function spell(v){
+ await chain;
+ let pos=14;
+ async function step(k){
+  if(!typing||document.hidden||await post('grid'+k)!=='ok')throw Error();
+  await new Promise(resolve=>setTimeout(resolve,k==='ok'?220:115))
+ }
+ for(const ch of v+'O'){
+  const dst=grid.indexOf(ch);
+  while(Math.floor(pos/6)!==Math.floor(dst/6)){
+   const delta=dst>pos?6:-6;await step(delta>0?'down':'up');pos+=delta
+  }
+  while(pos!==dst){const delta=dst>pos?1:-1;await step(delta>0?'right':'left');pos+=delta}
+  if(v.length){await step('ok');v=v.slice(1)}
+ }
+}
+const convert=t=>Array.from(t.toUpperCase()).map(ch=>{const n=ch.codePointAt(0)-19968;return (n>=0&&n<initials.length)?initials[n]:ch}).join('').replace(/[^A-Z0-9]/g,'').slice(0,20);
+$('q').oninput=()=>{$('submit').textContent='发送到腾讯搜索  '+convert($('q').value)};
+$('search').onsubmit=async e=>{e.preventDefault();const v=convert($('q').value);if(!v||typing||!ready)return;
+ $('q').blur();$('submit').disabled=true;say('输入中…');typing=true;
+ try{await spell(v);say('已发送 '+v)}catch(e){if(ready)say('已停止，请在全键盘选中字母 O 后重试')}
+ finally{typing=false;$('submit').disabled=false}};
+takeQr();connect();
+setInterval(()=>{
+ if(document.hidden)return;
+ if(!ready){if(key||qr||readKey())connect();return}
+ if(Date.now()-lastAction>30000 && Date.now()-lastPoll<5000)return;
+ lastPoll=Date.now();poll()
+},1300)
+</script></html>
