@@ -8,6 +8,21 @@
 
 详见[使用说明](使用说明.md)。仅在可信家庭网络中使用本地 HTTP 遥控，不要将端口 8765 暴露到公网。二维码和浏览器配对信息应保密。
 
+## 下载与版本记录
+
+[当前版 APK](https://github.com/cjwdh/LiteTV/releases/download/v1.9.1/LiteTV-1.9.1.apk) · [历史归档 ZIP](https://github.com/cjwdh/LiteTV/releases/download/v1.9.1/LiteTV-history-1.0-1.9.zip) · [SHA-256 校验值](https://github.com/cjwdh/LiteTV/releases/download/v1.9.1/SHA256SUMS.txt)
+
+| 版本 | 留存内容 |
+| --- | --- |
+| 1.9.1 | 当前源码及安装包，手机调节音量时使用电视原厂音量条 |
+| 1.9 | 安装包及源码快照，支持浏览器重连与桌面自动校时 |
+| 1.8.2 | 安装包及源码快照，桌面时钟按秒刷新 |
+| 1.0 至 1.8、1.8.1 | 10 个安装包，未留存完整源码 |
+
+历史包用于回顾和比对。建议日常使用当前版。旧包可能无法直接覆盖新版，请勿为降级清除电视数据。归档中的两份源码快照已移除设备地址，详见归档说明。
+
+项目代码采用 [MIT 许可](LICENSE)。ZXing 与拼音数据沿用[各自的许可](THIRD_PARTY_NOTICES.txt)。
+
 ## 构建
 
 在 Windows 上使用 PowerShell、Java 8 和 keytool。将下列依赖放入 tools 目录，保留文件名。
